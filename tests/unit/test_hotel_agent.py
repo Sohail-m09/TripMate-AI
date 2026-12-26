@@ -1,7 +1,6 @@
 import pytest
 
-import tripmate.agents.hotel_agent as hotel_agent
-
+from tripmate.agents import hotel_agent
 
 # -----------------------------------
 # Fake LLM response
@@ -200,11 +199,11 @@ async def test_hotel_agent_successful_tool_call(
     )
 
     result = await hotel_agent.run_hotel_agent(
-        (
+        
             "Find hotels in Dubai, UAE "
             "from 2026-11-10 to 2026-11-15 "
             "for 2 adults."
-        )
+        
     )
 
     assert result.is_complete is True

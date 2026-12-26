@@ -1,9 +1,10 @@
 import asyncio
+
 from tripmate.providers.errors import ProviderError
-from tripmate.schemas import WeatherResult
 from tripmate.providers.factory import (
     get_weather_provider,
 )
+from tripmate.schemas import WeatherResult
 
 
 async def get_current_weather(

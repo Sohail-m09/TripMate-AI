@@ -41,12 +41,12 @@ async def build_trip_memory_context(
                 and trip.end_date
             ):
                 trip_details.append(
-                    (
+                    
                         f"Dates: "
                         f"{trip.start_date.isoformat()} "
                         f"to "
                         f"{trip.end_date.isoformat()}"
-                    )
+                    
                 )
 
             if trip.budget is not None:

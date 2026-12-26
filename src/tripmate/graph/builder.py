@@ -18,13 +18,11 @@ from tripmate.graph.nodes import (
     validation_node,
     weather_node,
 )
-
 from tripmate.graph.routing import (
     route_after_aggregation,
     route_after_validation,
     route_parallel_agents,
 )
-
 from tripmate.state import TravelState
 
 

@@ -2,8 +2,8 @@ from tripmate.database.connection import (
     AsyncSessionLocal,
 )
 from tripmate.database.repositories import (
+    get_user_trip_by_id,
     get_user_trips,
-    get_trip_by_id,
 )
 
 
@@ -59,13 +59,15 @@ async def get_trip_history(
 
 async def get_saved_trip(
     trip_id: int,
+    user_id: int,
 ) -> dict | None:
 
     async with AsyncSessionLocal() as session:
 
-        trip = await get_trip_by_id(
+        trip = await get_user_trip_by_id(
             session=session,
             trip_id=trip_id,
+            user_id=user_id,
         )
 
         if trip is None:

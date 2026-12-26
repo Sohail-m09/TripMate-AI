@@ -1,9 +1,9 @@
+from operator import add
 from typing import (
     Annotated,
     NotRequired,
     TypedDict,
 )
-from operator import add
 
 from tripmate.schemas import (
     RoutingDecision,

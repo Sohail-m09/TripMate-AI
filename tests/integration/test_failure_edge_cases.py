@@ -1,20 +1,17 @@
 import pytest
 import pytest_asyncio
-
 from httpx import (
     ASGITransport,
     AsyncClient,
 )
 
+import tripmate.api.routes.auth as auth_routes
+import tripmate.api.routes.trips as trips_routes
+import tripmate.graph.nodes as graph_nodes
 from tripmate.api.main import app
 from tripmate.schemas import (
     RoutingDecision,
 )
-
-import tripmate.api.routes.trips as trips_routes
-import tripmate.api.routes.users as users_routes
-import tripmate.graph.nodes as graph_nodes
-
 
 # -------------------------------------------------
 # FastAPI client
@@ -157,7 +154,7 @@ async def test_flight_agent_exception_is_isolated(
     ].is_complete is False
 
     assert (
-        "Flight Agent failed"
+        "temporarily unavailable"
         in result[
             "flight_result"
         ].answer
@@ -165,7 +162,7 @@ async def test_flight_agent_exception_is_isolated(
 
     assert (
         "Flight provider unavailable"
-        in result[
+        not in result[
             "flight_result"
         ].answer
     )
@@ -238,76 +235,38 @@ async def test_create_user_internal_failure(
     async def fake_register_user(
         name,
         email,
+        password_hash=None,
     ):
         raise RuntimeError(
             "Database unavailable"
         )
 
     monkeypatch.setattr(
-        users_routes,
+        auth_routes,
         "register_user",
         fake_register_user,
     )
 
     response = await client.post(
-        "/users",
+        "/auth/register",
         json={
             "name": "Sohail",
             "email": "sohail@example.com",
+            "password": "StrongPass123",
         },
     )
 
     assert response.status_code == 500
 
+    # generic message: no internal error text
     assert response.json() == {
-        "detail": (
-            "Failed to create user: "
-            "Database unavailable"
-        )
+        "detail": "Failed to create account."
     }
 
 
 # -------------------------------------------------
 # User validation failure before graph
 # -------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_plan_trip_user_validation_failure(
-    client,
-    monkeypatch,
-):
-
-    async def fake_get_user(
-        user_id,
-    ):
-        raise RuntimeError(
-            "Database unavailable"
-        )
-
-    monkeypatch.setattr(
-        trips_routes,
-        "get_user",
-        fake_get_user,
-    )
-
-    response = await client.post(
-        "/trips/plan",
-        json={
-            "user_id": 1,
-            "user_query": (
-                "Plan a trip to Dubai."
-            ),
-        },
-    )
-
-    assert response.status_code == 500
-
-    assert response.json() == {
-        "detail": (
-            "Failed to validate user: "
-            "Database unavailable"
-        )
-    }
 
 
 # -------------------------------------------------
@@ -318,14 +277,10 @@ async def test_plan_trip_user_validation_failure(
 async def test_trip_history_database_failure(
     client,
     monkeypatch,
+    login_as,
 ):
 
-    async def fake_get_user(
-        user_id,
-    ):
-        return {
-            "id": user_id
-        }
+    login_as(1)
 
     async def fake_get_trip_history(
         user_id,
@@ -336,27 +291,19 @@ async def test_trip_history_database_failure(
 
     monkeypatch.setattr(
         trips_routes,
-        "get_user",
-        fake_get_user,
-    )
-
-    monkeypatch.setattr(
-        trips_routes,
         "get_trip_history",
         fake_get_trip_history,
     )
 
     response = await client.get(
-        "/trips/history/1"
+        "/trips/history"
     )
 
     assert response.status_code == 500
 
     assert response.json() == {
         "detail": (
-            "Failed to retrieve "
-            "trip history: "
-            "History database failure"
+            "Failed to retrieve trip history."
         )
     }
 
@@ -369,10 +316,14 @@ async def test_trip_history_database_failure(
 async def test_saved_trip_database_failure(
     client,
     monkeypatch,
+    login_as,
 ):
+
+    login_as(1)
 
     async def fake_get_saved_trip(
         trip_id,
+        user_id,
     ):
         raise RuntimeError(
             "Saved-trip database failure"
@@ -392,8 +343,7 @@ async def test_saved_trip_database_failure(
 
     assert response.json() == {
         "detail": (
-            "Failed to retrieve saved trip: "
-            "Saved-trip database failure"
+            "Failed to retrieve saved trip."
         )
     }
 
@@ -401,23 +351,6 @@ async def test_saved_trip_database_failure(
 # -------------------------------------------------
 # Invalid history user ID
 # -------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_trip_history_invalid_user_id(
-    client,
-):
-
-    response = await client.get(
-        "/trips/history/0"
-    )
-
-    assert response.status_code == 400
-
-    assert response.json() == {
-        "detail": (
-            "user_id must be greater than 0."
-        )
-    }
 
 
 # -------------------------------------------------
@@ -427,7 +360,10 @@ async def test_trip_history_invalid_user_id(
 @pytest.mark.asyncio
 async def test_saved_trip_invalid_id(
     client,
+    login_as,
 ):
+
+    login_as(1)
 
     response = await client.get(
         "/trips/0"

@@ -6,11 +6,11 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
-from tripmate.agents.prompts import (
-    WEATHER_AGENT_PROMPT,
-)
 from tripmate.agents.message_utils import (
     extract_message_text,
+)
+from tripmate.agents.prompts import (
+    WEATHER_AGENT_PROMPT,
 )
 from tripmate.llm.model import get_gemini_model
 from tripmate.mcp.client import get_mcp_tools

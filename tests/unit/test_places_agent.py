@@ -1,7 +1,6 @@
 import pytest
 
-import tripmate.agents.places_agent as places_agent
-
+from tripmate.agents import places_agent
 
 # -----------------------------------
 # Fake LLM response
@@ -203,10 +202,10 @@ async def test_places_agent_successful_tool_call(
     )
 
     result = await places_agent.run_places_agent(
-        (
+        
             "Find tourist attractions "
             "in Dubai, UAE."
-        )
+        
     )
 
     assert result.is_complete is True

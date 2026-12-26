@@ -4,9 +4,7 @@ from tripmate.graph.validation import (
 from tripmate.schemas import (
     RoutingDecision,
 )
-from tripmate.graph.validation import (
-    validate_travel_request,
-)
+
 
 def make_state(
     required_agents: list[str],
@@ -74,7 +72,8 @@ def test_flight_missing_origin():
     )
 
     assert (
-        "Flight search requires an origin."
+        "Flight search requires a "
+        "valid origin airport."
         in errors
     )
 
@@ -216,7 +215,7 @@ def test_flight_rejects_city_names_without_airports():
         ),
     }
 
-    errors = validate_travel_request(
+    errors = validate_trip_request(
         state
     )
 

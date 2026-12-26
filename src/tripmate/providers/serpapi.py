@@ -6,7 +6,6 @@ from tripmate.providers.errors import (
     ProviderResponseError,
 )
 
-
 SERPAPI_URL = "https://serpapi.com/search"
 
 

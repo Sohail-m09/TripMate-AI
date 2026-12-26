@@ -5,7 +5,6 @@ from tripmate.tools.travel_tools import (
     calculate_trip_duration,
 )
 
-
 mcp = FastMCP("TripMate Utility Server")
 
 

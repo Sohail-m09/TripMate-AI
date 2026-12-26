@@ -1,12 +1,10 @@
 import pytest
 
 import tripmate.graph.builder as graph_builder
-
 from tripmate.schemas import (
     RoutingDecision,
     TravelAgentResponse,
 )
-
 
 # -------------------------------------------------
 # Initial state helper
@@ -112,7 +110,8 @@ async def test_invalid_request_stops_after_validation(
     assert result["request_valid"] is False
 
     assert (
-        "Flight search requires an origin."
+        "Flight search requires a "
+        "valid origin airport."
         in result["validation_errors"]
     )
 
@@ -359,11 +358,11 @@ async def test_selected_agents_and_itinerary_flow(
 
     result = await graph.ainvoke(
         make_initial_state(
-            (
+            
                 "Plan a Singapore trip. "
                 "Find hotels and attractions "
                 "and create an itinerary."
-            )
+            
         )
     )
 
@@ -735,10 +734,10 @@ async def test_partial_agent_failure_still_completes_graph(
 
     result = await graph.ainvoke(
         make_initial_state(
-            (
+            
                 "Find flights and hotels "
                 "for Dubai and create an itinerary."
-            )
+            
         )
     )
 

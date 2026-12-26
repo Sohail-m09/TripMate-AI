@@ -3,10 +3,10 @@ from langchain.messages import (
     SystemMessage,
     ToolMessage,
 )
+
 from tripmate.agents.message_utils import (
     extract_message_text,
 )
-
 from tripmate.llm.model import get_gemini_model
 from tripmate.mcp.client import get_mcp_tools
 from tripmate.schemas import TravelAgentResponse

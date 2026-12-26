@@ -1,18 +1,29 @@
+from typing import Annotated
+
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    EmailStr,
     Field,
 )
 
 
-class TripPlanRequest(BaseModel):
+def _normalize_email(value: str) -> str:
+    value = value.strip().lower()
 
-    user_id: int = Field(
-        gt=0,
-        description=(
-            "Database ID of the user "
-            "requesting the trip plan."
-        ),
-    )
+    if len(value) > 255:
+        raise ValueError("Email is too long.")
+
+    return value
+
+
+NormalizedEmail = Annotated[
+    EmailStr,
+    AfterValidator(_normalize_email),
+]
+
+
+class TripPlanRequest(BaseModel):
 
     user_query: str = Field(
         min_length=3,
@@ -165,17 +176,11 @@ class SavedTripResponse(BaseModel):
 
 class UserCreateRequest(BaseModel):
 
-    name: str = Field(
-        min_length=2,
-        max_length=100,
-        description="User's display name.",
-    )
+    name: str = Field(min_length=2, max_length=100)
 
-    email: str = Field(
-        min_length=5,
-        max_length=255,
-        description="User's email address.",
-    )
+    email: NormalizedEmail
+
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserResponse(BaseModel):
@@ -187,3 +192,18 @@ class UserResponse(BaseModel):
     email: str
 
     created_at: str | None = None
+
+class LoginRequest(BaseModel):
+
+    email: NormalizedEmail
+
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AuthResponse(BaseModel):
+
+    access_token: str
+
+    token_type: str = "bearer"
+
+    user: UserResponse

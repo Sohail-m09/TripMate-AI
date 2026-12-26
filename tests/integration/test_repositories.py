@@ -1,4 +1,5 @@
 from datetime import (
+    UTC,
     date,
     datetime,
     timedelta,
@@ -7,7 +8,6 @@ from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -23,9 +23,9 @@ from tripmate.database.repositories import (
     get_trip_by_id,
     get_user_by_email,
     get_user_by_id,
+    get_user_trip_by_id,
     get_user_trips,
 )
-
 
 # -------------------------------------------------
 # Temporary test database
@@ -326,6 +326,7 @@ async def test_get_user_trips(
         1,
         10,
         0,
+        tzinfo=UTC,
     )
 
     second_trip.created_at = datetime(
@@ -334,6 +335,7 @@ async def test_get_user_trips(
         2,
         10,
         0,
+        tzinfo=UTC,
     )
 
     await session.commit()
@@ -382,6 +384,7 @@ async def test_get_recent_user_trips_limit(
         1,
         10,
         0,
+        tzinfo=UTC,
     )
 
     created_trips = []
@@ -429,3 +432,97 @@ async def test_get_recent_user_trips_limit(
         "Singapore",
         "Dubai",
     ]
+
+
+# -------------------------------------------------
+# Security: password hash and trip ownership
+# -------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_create_user_stores_password_hash(
+    session,
+):
+
+    user = await create_user(
+        session=session,
+        name="Secure User",
+        email="secure@example.com",
+        password_hash="$argon2id$fake-hash-for-test",
+    )
+
+    saved = await get_user_by_id(
+        session=session,
+        user_id=user.id,
+    )
+
+    assert saved.password_hash == (
+        "$argon2id$fake-hash-for-test"
+    )
+
+
+@pytest.mark.asyncio
+async def test_create_user_without_password_has_no_hash(
+    session,
+):
+    # Old accounts: allowed in the table, but they cannot log in.
+
+    user = await create_user(
+        session=session,
+        name="Old User",
+        email="old@example.com",
+    )
+
+    assert user.password_hash is None
+
+
+@pytest.mark.asyncio
+async def test_get_user_trip_by_id_returns_only_the_owners_trip(
+    session,
+):
+    owner = await create_user(
+        session=session,
+        name="Owner",
+        email="owner@example.com",
+    )
+
+    stranger = await create_user(
+        session=session,
+        name="Stranger",
+        email="stranger@example.com",
+    )
+
+    trip = await create_trip(
+        session=session,
+        user_id=owner.id,
+        user_query="Plan a Goa trip.",
+        destination="Goa",
+    )
+
+    # the owner finds it
+    found = await get_user_trip_by_id(
+        session=session,
+        trip_id=trip.id,
+        user_id=owner.id,
+    )
+
+    assert found is not None
+
+    assert found.destination == "Goa"
+
+    # someone else gets nothing, even with the right trip id
+    not_found = await get_user_trip_by_id(
+        session=session,
+        trip_id=trip.id,
+        user_id=stranger.id,
+    )
+
+    assert not_found is None
+
+    # and a trip that does not exist looks the same
+    missing = await get_user_trip_by_id(
+        session=session,
+        trip_id=999999,
+        user_id=owner.id,
+    )
+
+    assert missing is None

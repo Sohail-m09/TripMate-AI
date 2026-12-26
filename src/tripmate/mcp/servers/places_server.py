@@ -4,7 +4,6 @@ from tripmate.services.places_service import (
     search_places,
 )
 
-
 mcp = FastMCP(
     "TripMate Places Server"
 )

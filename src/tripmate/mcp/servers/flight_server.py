@@ -4,7 +4,6 @@ from tripmate.services.flight_service import (
     search_flights,
 )
 
-
 mcp = FastMCP(
     "TripMate Flight Server"
 )

@@ -5,7 +5,6 @@ from tripmate.providers.errors import (
     ProviderResponseError,
 )
 
-
 GEOCODING_URL = (
     "https://geocoding-api.open-meteo.com/v1/search"
 )

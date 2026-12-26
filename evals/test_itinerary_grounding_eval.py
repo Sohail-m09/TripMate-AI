@@ -8,11 +8,9 @@ from pydantic import (
 from tripmate.agents.itinerary_agent import (
     run_itinerary_agent,
 )
-
 from tripmate.llm.model import (
     get_gemini_model,
 )
-
 
 # -------------------------------------------------
 # Judge schema

@@ -6,11 +6,11 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
-from tripmate.agents.prompts import (
-    HOTEL_AGENT_PROMPT,
-)
 from tripmate.agents.message_utils import (
     extract_message_text,
+)
+from tripmate.agents.prompts import (
+    HOTEL_AGENT_PROMPT,
 )
 from tripmate.llm.model import get_gemini_model
 from tripmate.mcp.client import get_mcp_tools
@@ -110,11 +110,11 @@ async def run_hotel_agent(
 async def main() -> None:
 
     result = await run_hotel_agent(
-        (
+        
             "Find hotels in Goa from "
             "2026-10-10 to 2026-10-15 "
             "for 2 adults."
-        )
+        
     )
 
     print(

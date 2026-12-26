@@ -1,8 +1,6 @@
-from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-
 from httpx import (
     ASGITransport,
     AsyncClient,
@@ -13,9 +11,13 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+import tripmate.graph.nodes as graph_nodes
 from tripmate.api.main import app
+from tripmate.api.security import hash_password
+from tripmate.database import trip_history, trip_memory, trip_persistence, user_service
 from tripmate.database.base import Base
 from tripmate.database.repositories import (
+    create_trip,
     create_user,
 )
 from tripmate.schemas import (
@@ -23,14 +25,6 @@ from tripmate.schemas import (
     TravelAgentResponse,
     TripRequest,
 )
-
-import tripmate.agents.itinerary_agent as itinerary_agent
-import tripmate.database.trip_history as trip_history
-import tripmate.database.trip_memory as trip_memory
-import tripmate.database.trip_persistence as trip_persistence
-import tripmate.database.user_service as user_service
-import tripmate.graph.nodes as graph_nodes
-
 
 # -------------------------------------------------
 # Temporary database
@@ -121,6 +115,52 @@ async def client():
 
 
 # -------------------------------------------------
+# Real login helper (real hash, real token)
+# -------------------------------------------------
+
+E2E_PASSWORD = "E2ePassword123"
+
+
+async def create_logged_in_user(
+    client,
+    session_factory,
+    name,
+    email,
+):
+
+    async with session_factory() as session:
+
+        user = await create_user(
+            session=session,
+            name=name,
+            email=email,
+            password_hash=hash_password(
+                E2E_PASSWORD
+            ),
+        )
+
+        user_id = user.id
+
+    login_response = await client.post(
+        "/auth/login",
+        json={
+            "email": email,
+            "password": E2E_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    token = login_response.json()[
+        "access_token"
+    ]
+
+    return user_id, {
+        "Authorization": f"Bearer {token}"
+    }
+
+
+# -------------------------------------------------
 # Complete TripMate flow
 # -------------------------------------------------
 
@@ -135,15 +175,12 @@ async def test_complete_trip_planning_flow(
     # Create a real user in test DB
     # -----------------------------------
 
-    async with test_session_factory() as session:
-
-        user = await create_user(
-            session=session,
-            name="E2E User",
-            email="e2e@example.com",
-        )
-
-        user_id = user.id
+    user_id, headers = await create_logged_in_user(
+        client,
+        test_session_factory,
+        name="E2E User",
+        email="e2e@example.com",
+    )
 
     # -----------------------------------
     # Mock Trip Request LLM extraction
@@ -373,8 +410,8 @@ async def test_complete_trip_planning_flow(
 
     response = await client.post(
         "/trips/plan",
+        headers=headers,
         json={
-            "user_id": user_id,
             "user_query": (
                 "Plan a trip to Dubai, UAE. "
                 "Find flights, hotels, weather, "
@@ -440,7 +477,8 @@ async def test_complete_trip_planning_flow(
     ]
 
     history_response = await client.get(
-        f"/trips/history/{user_id}"
+        "/trips/history",
+        headers=headers,
     )
 
     assert (
@@ -483,7 +521,8 @@ async def test_complete_trip_planning_flow(
     # -----------------------------------
 
     trip_response = await client.get(
-        f"/trips/{saved_trip_id}"
+        f"/trips/{saved_trip_id}",
+        headers=headers,
     )
 
     assert (
@@ -528,15 +567,12 @@ async def test_previous_trip_memory_used_for_next_trip(
     # Create one real user
     # -----------------------------------
 
-    async with test_session_factory() as session:
-
-        user = await create_user(
-            session=session,
-            name="Memory E2E User",
-            email="memory-e2e@example.com",
-        )
-
-        user_id = user.id
+    _user_id, headers = await create_logged_in_user(
+        client,
+        test_session_factory,
+        name="Memory E2E User",
+        email="memory-e2e@example.com",
+    )
 
     # -----------------------------------
     # Mock structured request extraction
@@ -795,8 +831,8 @@ async def test_previous_trip_memory_used_for_next_trip(
 
     first_response = await client.post(
         "/trips/plan",
+        headers=headers,
         json={
-            "user_id": user_id,
             "user_query": (
                 "Plan a trip to Singapore. "
                 "Find hotels, attractions "
@@ -833,8 +869,8 @@ async def test_previous_trip_memory_used_for_next_trip(
 
     second_response = await client.post(
         "/trips/plan",
+        headers=headers,
         json={
-            "user_id": user_id,
             "user_query": (
                 "Plan another trip to Dubai. "
                 "Find hotels, attractions "
@@ -906,7 +942,8 @@ async def test_previous_trip_memory_used_for_next_trip(
     # -----------------------------------
 
     history_response = await client.get(
-        f"/trips/history/{user_id}"
+        "/trips/history",
+        headers=headers,
     )
 
     assert (
@@ -931,3 +968,158 @@ async def test_previous_trip_memory_used_for_next_trip(
         "Singapore",
         "Dubai",
     }
+
+
+# -------------------------------------------------
+# Security: two real users stay separated
+# -------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_users_cannot_see_each_others_trips(
+    client,
+    test_session_factory,
+):
+    # Real database, real passwords, real tokens, real SQL.
+
+    user_a_id, headers_a = await create_logged_in_user(
+        client,
+        test_session_factory,
+        name="User A",
+        email="a-e2e@example.com",
+    )
+
+    user_b_id, headers_b = await create_logged_in_user(
+        client,
+        test_session_factory,
+        name="User B",
+        email="b-e2e@example.com",
+    )
+
+    async with test_session_factory() as session:
+
+        trip_a = await create_trip(
+            session=session,
+            user_id=user_a_id,
+            user_query="Plan a Goa trip.",
+            destination="Goa",
+        )
+
+        trip_a_id = trip_a.id
+
+    # User A sees the trip in history and by id
+    history_a = await client.get(
+        "/trips/history",
+        headers=headers_a,
+    )
+
+    assert history_a.status_code == 200
+
+    assert history_a.json()["total_trips"] == 1
+
+    own_trip = await client.get(
+        f"/trips/{trip_a_id}",
+        headers=headers_a,
+    )
+
+    assert own_trip.status_code == 200
+
+    assert own_trip.json()["destination"] == "Goa"
+
+    # User B sees nothing of it
+    history_b = await client.get(
+        "/trips/history",
+        headers=headers_b,
+    )
+
+    assert history_b.status_code == 200
+
+    assert history_b.json()["total_trips"] == 0
+
+    stolen_trip = await client.get(
+        f"/trips/{trip_a_id}",
+        headers=headers_b,
+    )
+
+    assert stolen_trip.status_code == 404
+
+    # Anonymous visitors see nothing either
+    anonymous = await client.get(
+        f"/trips/{trip_a_id}"
+    )
+
+    assert anonymous.status_code == 401
+
+    # Each token only identifies its own owner
+    me_b = await client.get(
+        "/users/me",
+        headers=headers_b,
+    )
+
+    assert me_b.json()["id"] == user_b_id
+
+    assert me_b.json()["email"] == "b-e2e@example.com"
+
+
+@pytest.mark.asyncio
+async def test_register_then_login_with_real_database(
+    client,
+    test_session_factory,
+):
+
+    register = await client.post(
+        "/auth/register",
+        json={
+            "name": "New Person",
+            "email": "New.Person@Example.com",
+            "password": "BrandNewPass123",
+        },
+    )
+
+    assert register.status_code == 201
+
+    # same email in different letter case is the same account
+    duplicate = await client.post(
+        "/auth/register",
+        json={
+            "name": "Someone Else",
+            "email": "new.person@example.com",
+            "password": "AnotherPass123",
+        },
+    )
+
+    assert duplicate.status_code == 409
+
+    good = await client.post(
+        "/auth/login",
+        json={
+            "email": "new.person@example.com",
+            "password": "BrandNewPass123",
+        },
+    )
+
+    assert good.status_code == 200
+
+    bad = await client.post(
+        "/auth/login",
+        json={
+            "email": "new.person@example.com",
+            "password": "WrongPass12345",
+        },
+    )
+
+    assert bad.status_code == 401
+
+    # the token from register works on a protected route
+    me = await client.get(
+        "/users/me",
+        headers={
+            "Authorization": (
+                "Bearer "
+                + register.json()["access_token"]
+            )
+        },
+    )
+
+    assert me.status_code == 200
+
+    assert me.json()["email"] == "new.person@example.com"

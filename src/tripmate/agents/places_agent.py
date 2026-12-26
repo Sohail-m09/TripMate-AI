@@ -6,11 +6,11 @@ from langchain_core.messages import (
     ToolMessage,
 )
 
-from tripmate.agents.prompts import (
-    PLACES_AGENT_PROMPT,
-)
 from tripmate.agents.message_utils import (
     extract_message_text,
+)
+from tripmate.agents.prompts import (
+    PLACES_AGENT_PROMPT,
 )
 from tripmate.llm.model import get_gemini_model
 from tripmate.mcp.client import get_mcp_tools
@@ -110,10 +110,10 @@ async def run_places_agent(
 async def main() -> None:
 
     result = await run_places_agent(
-        (
+        
             "Find some tourist attractions "
             "to visit in Goa."
-        )
+        
     )
 
     print(

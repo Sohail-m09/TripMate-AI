@@ -5,11 +5,15 @@ from langchain_core.messages import (
     SystemMessage,
 )
 
+from tripmate.agents.message_utils import (
+    extract_message_text,
+)
 from tripmate.agents.prompts import (
     ITINERARY_AGENT_PROMPT,
 )
-from tripmate.agents.message_utils import (
-    extract_message_text,
+from tripmate.guards import (
+    fence_data,
+    guard_user_query,
 )
 from tripmate.llm.model import get_gemini_model
 from tripmate.schemas import TravelAgentResponse
@@ -32,24 +36,26 @@ async def run_itinerary_agent(
         else "No previous trip history is available."
     )
 
+    safe_query = guard_user_query(user_query)
+
     context = f"""
 Current User Request:
-{user_query}
+{fence_data("user_query", safe_query)}
 
 Flight Information:
-{flight_info or "Not available."}
+{fence_data("flight_data", flight_info or "Not available.")}
 
 Hotel Information:
-{hotel_info or "Not available."}
+{fence_data("hotel_data", hotel_info or "Not available.")}
 
 Weather Information:
-{weather_info or "Not available."}
+{fence_data("weather_data", weather_info or "Not available.")}
 
 Places Information:
-{places_info or "Not available."}
+{fence_data("places_data", places_info or "Not available.")}
 
 Previous Trip History:
-{memory_section}
+{fence_data("memory_data", memory_section)}
 """
 
     messages = [

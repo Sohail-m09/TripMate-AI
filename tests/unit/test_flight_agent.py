@@ -1,7 +1,6 @@
 import pytest
 
-import tripmate.agents.flight_agent as flight_agent
-
+from tripmate.agents import flight_agent
 
 # -----------------------------------
 # Fake LLM response
@@ -201,10 +200,10 @@ async def test_flight_agent_successful_tool_call(
     )
 
     result = await flight_agent.run_flight_agent(
-        (
+        
             "Find flights from BOM to DXB "
             "on 2026-11-10."
-        )
+        
     )
 
     assert result.is_complete is True
@@ -353,10 +352,10 @@ async def test_flight_agent_stops_after_three_iterations(
     )
 
     result = await flight_agent.run_flight_agent(
-        (
+        
             "Keep searching for flights "
             "from BOM to DXB."
-        )
+        
     )
 
     assert result.is_complete is False

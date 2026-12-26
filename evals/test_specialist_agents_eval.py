@@ -7,13 +7,12 @@ from tripmate.agents.flight_agent import (
 from tripmate.agents.hotel_agent import (
     run_hotel_agent,
 )
-from tripmate.agents.weather_agent import (
-    run_weather_agent,
-)
 from tripmate.agents.places_agent import (
     run_places_agent,
 )
-
+from tripmate.agents.weather_agent import (
+    run_weather_agent,
+)
 
 AGENT_CASES = [
     {
@@ -101,7 +100,7 @@ async def main():
 
             error = None
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
 
             response = None
             error = str(exc)
@@ -177,7 +176,7 @@ async def main():
         )
 
         print(
-            f"Tool Selection: "
+            "Tool Selection: "
             + (
                 "PASS"
                 if tool_correct
@@ -186,7 +185,7 @@ async def main():
         )
 
         print(
-            f"Answer Present: "
+            "Answer Present: "
             + (
                 "PASS"
                 if answer_present

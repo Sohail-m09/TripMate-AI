@@ -9,6 +9,7 @@ from tripmate.database.models import (
     User,
 )
 
+
 async def get_user_by_id(
     session: AsyncSession,
     user_id: int,
@@ -45,11 +46,13 @@ async def create_user(
     session: AsyncSession,
     name: str,
     email: str,
+    password_hash: str | None = None,
 ) -> User:
 
     user = User(
         name=name,
         email=email,
+        password_hash=password_hash,
     )
 
     session.add(user)
@@ -160,3 +163,20 @@ async def get_recent_user_trips(
     return list(
         result.scalars().all()
     )
+
+async def get_user_trip_by_id(
+    session: AsyncSession,
+    trip_id: int,
+    user_id: int,
+) -> Trip | None:
+
+    statement = select(Trip).where(
+        Trip.id == trip_id,
+        Trip.user_id == user_id,
+    )
+
+    result = await session.execute(
+        statement
+    )
+
+    return result.scalar_one_or_none()

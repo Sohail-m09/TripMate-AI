@@ -25,3 +25,7 @@ Thumbs.db
 # Local database / temporary files
 *.db
 *.sqlite3
+
+# Packaging / local analysis artifacts
+*.egg-info/
+graphify-out/

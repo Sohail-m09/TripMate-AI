@@ -1,6 +1,15 @@
+import asyncio
+import logging
+
 from fastapi import (
     APIRouter,
+    Depends,
     HTTPException,
+)
+
+from tripmate.api.rate_limit import (
+    PLAN_TIMEOUT_SECONDS,
+    plan_slot,
 )
 from tripmate.api.schemas import (
     AgentResultResponse,
@@ -9,23 +18,22 @@ from tripmate.api.schemas import (
     TripPlanRequest,
     TripPlanResponse,
 )
-from tripmate.graph.builder import (
-    compile_travel_graph,
-)
+from tripmate.api.security import get_current_user
 from tripmate.database.trip_history import (
     get_saved_trip,
     get_trip_history,
 )
-from tripmate.database.user_service import (
-    get_user,
+from tripmate.graph.builder import (
+    compile_travel_graph,
 )
+from tripmate.guards import GuardBlocked, guard_user_query
 
 router = APIRouter(
     prefix="/trips",
     tags=["Trips"],
 )
 
-
+logger = logging.getLogger(__name__)
 travel_graph = compile_travel_graph()
 
 
@@ -35,65 +43,54 @@ travel_graph = compile_travel_graph()
 )
 async def plan_trip(
     request: TripPlanRequest,
+    current_user: dict = Depends(get_current_user),
 ) -> TripPlanResponse:
 
-    # -----------------------------------
-    # Validate user before running agents
-    # -----------------------------------
-
     try:
-
-        user = await get_user(
-            user_id=request.user_id
-        )
-
-    except Exception as exc:
-
+        safe_query = guard_user_query(request.user_query)
+    except GuardBlocked as exc:
         raise HTTPException(
-            status_code=500,
-            detail=(
-                "Failed to validate user: "
-                f"{exc}"
-            ),
+            status_code=400,
+            detail=exc.message,
         ) from exc
 
-    if user is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="User not found.",
-        )
-
-    # -----------------------------------
-    # Prepare LangGraph state
-    # -----------------------------------
-
     initial_state = {
-        "user_id": request.user_id,
-        "user_query": request.user_query,
+        "user_id": current_user["id"],
+        "user_query": safe_query,
         "completed_agents": [],
         "failed_agents": [],
     }
 
-    # -----------------------------------
-    # Execute agentic workflow
-    # -----------------------------------
+    with plan_slot(current_user["id"]):
 
-    try:
+        try:
 
-        result = await travel_graph.ainvoke(
-            initial_state
-        )
+            async with asyncio.timeout(PLAN_TIMEOUT_SECONDS):
 
-    except Exception as exc:
+                result = await travel_graph.ainvoke(
+                    initial_state
+                )
 
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Trip planning workflow failed: "
-                f"{exc}"
-            ),
-        ) from exc
+        except TimeoutError as exc:
+
+            logger.warning("Trip planning timed out")
+
+            raise HTTPException(
+                status_code=504,
+                detail=(
+                    "Trip planning took too long. "
+                    "Please try again."
+                ),
+            ) from exc
+
+        except Exception as exc:
+
+            logger.exception("Trip planning workflow failed")
+
+            raise HTTPException(
+                status_code=500,
+                detail="Trip planning failed. Please try again.",
+            ) from exc
 
     # -----------------------------------
     # Extract routing information
@@ -209,48 +206,14 @@ async def plan_trip(
     )
 
 @router.get(
-    "/history/{user_id}",
+    "/history",
     response_model=TripHistoryResponse,
 )
 async def trip_history(
-    user_id: int,
+    current_user: dict = Depends(get_current_user),
 ) -> TripHistoryResponse:
 
-    if user_id <= 0:
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "user_id must be greater than 0."
-            ),
-        )
-
-    # Check whether the user exists
-
-    try:
-
-        user = await get_user(
-            user_id=user_id
-        )
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Failed to validate user: "
-                f"{exc}"
-            ),
-        ) from exc
-
-    if user is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="User not found.",
-        )
-
-    # Retrieve trip history
+    user_id = current_user["id"]
 
     try:
 
@@ -260,12 +223,11 @@ async def trip_history(
 
     except Exception as exc:
 
+        logger.exception("Failed to retrieve trip history")
+
         raise HTTPException(
             status_code=500,
-            detail=(
-                "Failed to retrieve trip history: "
-                f"{exc}"
-            ),
+            detail="Failed to retrieve trip history.",
         ) from exc
 
     return TripHistoryResponse(
@@ -281,6 +243,7 @@ async def trip_history(
 )
 async def saved_trip(
     trip_id: int,
+    current_user: dict = Depends(get_current_user),
 ) -> SavedTripResponse:
 
     if trip_id <= 0:
@@ -292,21 +255,20 @@ async def saved_trip(
     try:
 
         trip = await get_saved_trip(
-            trip_id=trip_id
+            trip_id=trip_id,
+            user_id=current_user["id"],
         )
 
     except Exception as exc:
 
+        logger.exception("Failed to retrieve saved trip")
+
         raise HTTPException(
             status_code=500,
-            detail=(
-                "Failed to retrieve saved trip: "
-                f"{exc}"
-            ),
+            detail="Failed to retrieve saved trip.",
         ) from exc
 
     if trip is None:
-
         raise HTTPException(
             status_code=404,
             detail="Trip not found.",

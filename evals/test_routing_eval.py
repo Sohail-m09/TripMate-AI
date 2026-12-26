@@ -4,7 +4,6 @@ from tripmate.agents.orchestrator_agent import (
     run_orchestrator,
 )
 
-
 ROUTING_CASES = [
     {
         "query": (

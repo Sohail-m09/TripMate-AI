@@ -4,7 +4,6 @@ from tripmate.services.weather_service import (
     get_current_weather,
 )
 
-
 mcp = FastMCP(
     "TripMate Weather Server"
 )

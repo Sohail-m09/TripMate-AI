@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date
+
 
 def calculate_trip_duration(start_date: str, end_date: str) -> str:
     """
@@ -7,8 +8,8 @@ def calculate_trip_duration(start_date: str, end_date: str) -> str:
     Dates must be provided in YYYY-MM-DD format.
     """
 
-    start = datetime.strptime(start_date, "%Y-%m-%d").date()
-    end = datetime.strptime(end_date, "%Y-%m-%d").date()
+    start = date.fromisoformat(start_date)
+    end = date.fromisoformat(end_date)
 
     if end < start:
         return "End date cannot be earlier than start date."

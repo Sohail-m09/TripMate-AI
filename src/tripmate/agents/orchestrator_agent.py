@@ -8,6 +8,10 @@ from langchain_core.messages import (
 from tripmate.agents.prompts import (
     ORCHESTRATOR_PROMPT,
 )
+from tripmate.guards import (
+    fence_data,
+    guard_user_query,
+)
 from tripmate.llm.model import get_gemini_model
 from tripmate.schemas import RoutingDecision
 
@@ -24,12 +28,14 @@ async def run_orchestrator(
         )
     )
 
+    safe_query = guard_user_query(user_query)
+
     messages = [
         SystemMessage(
             content=ORCHESTRATOR_PROMPT
         ),
         HumanMessage(
-            content=user_query
+            content=fence_data("user_query", safe_query)
         ),
     ]
 
@@ -43,11 +49,11 @@ async def run_orchestrator(
 async def main() -> None:
 
     decision = await run_orchestrator(
-        (
+        
             "Find flights from Mumbai to Goa, "
             "find a hotel in Goa, and create "
             "a 5-day itinerary."
-        )
+        
     )
 
     print(

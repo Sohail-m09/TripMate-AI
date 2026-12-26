@@ -1,3 +1,5 @@
+from datetime import date
+
 from tripmate.state import TravelState
 
 
@@ -20,22 +22,8 @@ def validate_trip_request(
         decision.required_agents
     )
 
-    # Geographic locations
-    origin = state.get(
-        "origin"
-    )
-
     destination = state.get(
         "destination"
-    )
-
-    # Airport codes
-    origin_airport = state.get(
-        "origin_airport"
-    )
-
-    destination_airport = state.get(
-        "destination_airport"
     )
 
     # Trip dates
@@ -46,6 +34,19 @@ def validate_trip_request(
     end_date = state.get(
         "end_date"
     )
+
+    if start_date and end_date:
+        try:
+            parsed_start = date.fromisoformat(str(start_date))
+            parsed_end = date.fromisoformat(str(end_date))
+            if parsed_end < parsed_start:
+                errors.append(
+                    "End date must be on or after the start date."
+                )
+        except ValueError:
+            errors.append(
+                "Dates must use YYYY-MM-DD format."
+            )
 
     # Travelers
     adults = state.get(
@@ -114,25 +115,21 @@ def validate_trip_request(
     # Weather validation
     # -----------------------------------
 
-    if "weather" in required_agents:
-
-        # Weather also requires a real location
-        if not destination:
-            errors.append(
-                "Weather search requires a destination city."
-            )
+    # Weather also requires a real location
+    if "weather" in required_agents and not destination:
+        errors.append(
+            "Weather search requires a destination city."
+        )
 
     # -----------------------------------
     # Places validation
     # -----------------------------------
 
-    if "places" in required_agents:
-
-        # Places search requires a geographic
-        # destination, not an airport code
-        if not destination:
-            errors.append(
-                "Places search requires a destination city."
-            )
+    # Places search requires a geographic
+    # destination, not an airport code
+    if "places" in required_agents and not destination:
+        errors.append(
+            "Places search requires a destination city."
+        )
 
     return errors

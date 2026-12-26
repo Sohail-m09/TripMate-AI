@@ -1,7 +1,7 @@
-import httpx
 import os
-import streamlit as st
 
+import httpx
+import streamlit as st
 
 API_BASE_URL = os.getenv(
     "API_BASE_URL",
@@ -31,6 +31,12 @@ if "trip_result" not in st.session_state:
 
 if "selected_saved_trip" not in st.session_state:
     st.session_state.selected_saved_trip = None
+
+if "token" not in st.session_state:
+    st.session_state.token = None
+
+if "auth_notice" not in st.session_state:
+    st.session_state.auth_notice = None
 
 
 # -----------------------------------
@@ -66,36 +72,55 @@ def get_error_detail(
 ) -> str:
 
     try:
+        detail = response.json().get("detail")
 
-        data = response.json()
-
-        return data.get(
-            "detail",
-            default_message,
-        )
-
-    except ValueError:
-
+    except (ValueError, AttributeError):
         return default_message
+
+    return detail if isinstance(detail, str) else default_message
+
+
+def auth_headers() -> dict:
+
+    token = st.session_state.get("token")
+
+    return (
+        {"Authorization": f"Bearer {token}"}
+        if token
+        else {}
+    )
+
+
+def clear_session(
+    message: str | None = None,
+) -> None:
+
+    st.session_state.user = None
+    st.session_state.token = None
+    st.session_state.trip_result = None
+    st.session_state.selected_saved_trip = None
+    st.session_state.auth_notice = message
 
 
 # -----------------------------------
 # Trip history helpers
 # -----------------------------------
 
-def get_trip_history(
-    user_id: int,
-) -> tuple[list[dict], str | None]:
+def get_trip_history() -> tuple[list[dict], str | None]:
 
     try:
 
         response = httpx.get(
-            (
-                f"{API_BASE_URL}"
-                f"/trips/history/{user_id}"
-            ),
+            f"{API_BASE_URL}/trips/history",
+            headers=auth_headers(),
             timeout=10.0,
         )
+
+        if response.status_code == 401:
+            clear_session(
+                "Your session has expired. Please log in again."
+            )
+            st.rerun()
 
         if response.status_code != 200:
 
@@ -107,26 +132,18 @@ def get_trip_history(
                 ),
             )
 
-        data = response.json()
-
         return (
-            data.get("trips", []),
+            response.json().get("trips", []),
             None,
         )
 
     except httpx.TimeoutException:
 
-        return (
-            [],
-            "Trip history request timed out.",
-        )
+        return [], "Trip history request timed out."
 
     except httpx.RequestError:
 
-        return (
-            [],
-            "Unable to connect to TripMate backend.",
-        )
+        return [], "Unable to connect to TripMate backend."
 
 
 def get_saved_trip(
@@ -136,12 +153,16 @@ def get_saved_trip(
     try:
 
         response = httpx.get(
-            (
-                f"{API_BASE_URL}"
-                f"/trips/{trip_id}"
-            ),
+            f"{API_BASE_URL}/trips/{trip_id}",
+            headers=auth_headers(),
             timeout=10.0,
         )
+
+        if response.status_code == 401:
+            clear_session(
+                "Your session has expired. Please log in again."
+            )
+            st.rerun()
 
         if response.status_code != 200:
 
@@ -153,24 +174,15 @@ def get_saved_trip(
                 ),
             )
 
-        return (
-            response.json(),
-            None,
-        )
+        return response.json(), None
 
     except httpx.TimeoutException:
 
-        return (
-            None,
-            "Saved trip request timed out.",
-        )
+        return None, "Saved trip request timed out."
 
     except httpx.RequestError:
 
-        return (
-            None,
-            "Unable to connect to TripMate backend.",
-        )
+        return None, "Unable to connect to TripMate backend."
 
 
 backend_available = check_backend()
@@ -220,75 +232,74 @@ with st.sidebar:
 
     if st.session_state.user is None:
 
+        if st.session_state.auth_notice:
+            st.warning(st.session_state.auth_notice)
+            st.session_state.auth_notice = None
+
         account_mode = st.radio(
             "Choose an option",
             [
-                "Existing User",
+                "Log In",
                 "Create Account",
             ],
         )
 
         # -------------------------------
-        # Existing user
+        # Log in
         # -------------------------------
 
-        if account_mode == "Existing User":
+        if account_mode == "Log In":
 
             email = st.text_input(
                 "Email",
                 placeholder="you@example.com",
             )
 
+            password = st.text_input(
+                "Password",
+                type="password",
+                key="login_password",
+            )
+
             if st.button(
-                "Continue",
+                "Log In",
                 use_container_width=True,
             ):
 
-                if not email:
+                if not email or not password:
 
                     st.warning(
-                        "Enter your email."
+                        "Enter your email and password."
                     )
 
                 else:
 
                     try:
 
-                        response = httpx.get(
-                            (
-                                f"{API_BASE_URL}"
-                                "/users/by-email"
-                            ),
-                            params={
-                                "email": email.strip()
+                        response = httpx.post(
+                            f"{API_BASE_URL}/auth/login",
+                            json={
+                                "email": email.strip(),
+                                "password": password,
                             },
                             timeout=10.0,
                         )
 
-
-                        if response.status_code == 404:
-
-                            st.error(
-                                "No account was found with this email."
-                            )
-
-
-                        elif response.status_code != 200:
+                        if response.status_code != 200:
 
                             st.error(
                                 get_error_detail(
                                     response,
-                                    "Unable to retrieve user.",
+                                    "Unable to log in.",
                                 )
                             )
 
-
                         else:
 
-                            st.session_state.user = (
-                                response.json()
-                            )
+                            data = response.json()
 
+                            st.session_state.user = data["user"]
+                            st.session_state.token = data["access_token"]
                             st.session_state.trip_result = None
                             st.session_state.selected_saved_trip = None
 
@@ -302,7 +313,7 @@ with st.sidebar:
                         )
 
         # -------------------------------
-        # New user
+        # Create account
         # -------------------------------
 
         else:
@@ -318,15 +329,40 @@ with st.sidebar:
                 key="new_user_email",
             )
 
+            password = st.text_input(
+                "Password",
+                type="password",
+                key="new_user_password",
+                help="At least 8 characters.",
+            )
+
+            confirm_password = st.text_input(
+                "Confirm password",
+                type="password",
+                key="new_user_password_confirm",
+            )
+
             if st.button(
                 "Create Account",
                 use_container_width=True,
             ):
 
-                if not name or not email:
+                if not name or not email or not password:
 
                     st.warning(
-                        "Enter your name and email."
+                        "Enter your name, email and password."
+                    )
+
+                elif len(password) < 8:
+
+                    st.warning(
+                        "Password must be at least 8 characters."
+                    )
+
+                elif password != confirm_password:
+
+                    st.warning(
+                        "Passwords do not match."
                     )
 
                 else:
@@ -334,21 +370,20 @@ with st.sidebar:
                     try:
 
                         response = httpx.post(
-                            f"{API_BASE_URL}/users",
+                            f"{API_BASE_URL}/auth/register",
                             json={
                                 "name": name.strip(),
                                 "email": email.strip(),
+                                "password": password,
                             },
                             timeout=10.0,
                         )
-
 
                         if response.status_code == 409:
 
                             st.error(
                                 "An account with this email already exists."
                             )
-
 
                         elif response.status_code != 201:
 
@@ -359,13 +394,12 @@ with st.sidebar:
                                 )
                             )
 
-
                         else:
 
-                            st.session_state.user = (
-                                response.json()
-                            )
+                            data = response.json()
 
+                            st.session_state.user = data["user"]
+                            st.session_state.token = data["access_token"]
                             st.session_state.trip_result = None
                             st.session_state.selected_saved_trip = None
 
@@ -396,9 +430,13 @@ with st.sidebar:
         )
 
         if st.button(
-            "Switch User",
+            "Log Out",
             use_container_width=True,
         ):
+
+            clear_session()
+
+            st.rerun()
 
             st.session_state.user = None
             st.session_state.trip_result = None
@@ -417,9 +455,7 @@ with st.sidebar:
         )
 
         trip_history, history_error = (
-            get_trip_history(
-                user_id=user["id"]
-            )
+            get_trip_history()
         )
 
         if history_error:
@@ -728,11 +764,17 @@ else:
                     response = httpx.post(
                         f"{API_BASE_URL}/trips/plan",
                         json={
-                            "user_id": user["id"],
                             "user_query": trip_query.strip(),
                         },
+                        headers=auth_headers(),
                         timeout=180.0,
                     )
+
+                    if response.status_code == 401:
+                        clear_session(
+                            "Your session has expired. Please log in again."
+                        )
+                        st.rerun()
 
                     if response.status_code != 200:
 

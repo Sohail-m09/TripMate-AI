@@ -1,7 +1,6 @@
 import pytest
 
-import tripmate.agents.itinerary_agent as itinerary_agent
-
+from tripmate.agents import itinerary_agent
 
 # -----------------------------------
 # Fake Gemini response
@@ -271,22 +270,22 @@ async def test_itinerary_agent_missing_specialist_information(
     )
 
     assert (
-        "Flight Information:\nNot available."
+        "Flight Information:\n<flight_data>\nNot available.\n</flight_data>"
         in context
     )
 
     assert (
-        "Hotel Information:\nNot available."
+        "Hotel Information:\n<hotel_data>\nNot available.\n</hotel_data>"
         in context
     )
 
     assert (
-        "Weather Information:\nNot available."
+        "Weather Information:\n<weather_data>\nNot available.\n</weather_data>"
         in context
     )
 
     assert (
-        "Places Information:\nNot available."
+        "Places Information:\n<places_data>\nNot available.\n</places_data>"
         in context
     )
     

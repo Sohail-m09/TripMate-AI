@@ -4,7 +4,6 @@ from tripmate.graph.nodes import (
     extract_trip_request,
 )
 
-
 EXTRACTION_CASES = [
     {
         "query": (

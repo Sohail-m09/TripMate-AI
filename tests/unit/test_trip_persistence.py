@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import tripmate.database.trip_persistence as trip_persistence
+from tripmate.database import trip_persistence
 
 
 class FakeSessionContext:

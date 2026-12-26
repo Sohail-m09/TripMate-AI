@@ -1,19 +1,20 @@
 import asyncio
-from tripmate.schemas import TravelAgentResponse
+
 from langchain_core.messages import (
     HumanMessage,
     SystemMessage,
     ToolMessage,
 )
-from tripmate.agents.prompts import (
-    FLIGHT_AGENT_PROMPT,
-)
+
 from tripmate.agents.message_utils import (
     extract_message_text,
 )
-
+from tripmate.agents.prompts import (
+    FLIGHT_AGENT_PROMPT,
+)
 from tripmate.llm.model import get_gemini_model
 from tripmate.mcp.client import get_mcp_tools
+from tripmate.schemas import TravelAgentResponse
 
 
 async def run_flight_agent(
@@ -109,10 +110,10 @@ async def run_flight_agent(
 async def main() -> None:
 
     result = await run_flight_agent(
-        (
+        
             "Find flights from BOM to GOI "
             "on 2026-10-10."
-        )
+        
     )
 
     print(result.model_dump())

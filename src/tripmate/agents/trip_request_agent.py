@@ -8,6 +8,10 @@ from langchain_core.messages import (
 from tripmate.agents.prompts import (
     TRIP_REQUEST_PROMPT,
 )
+from tripmate.guards import (
+    fence_data,
+    guard_user_query,
+)
 from tripmate.llm.model import get_gemini_model
 from tripmate.schemas import TripRequest
 
@@ -24,12 +28,14 @@ async def extract_trip_request(
         )
     )
 
+    safe_query = guard_user_query(user_query)
+
     messages = [
         SystemMessage(
             content=TRIP_REQUEST_PROMPT
         ),
         HumanMessage(
-            content=user_query
+            content=fence_data("user_query", safe_query)
         ),
     ]
 

@@ -17,7 +17,6 @@ from tripmate.agents.weather_agent import (
     run_weather_agent,
 )
 
-
 AGENT_RUNNERS = {
     "flight": run_flight_agent,
     "hotel": run_hotel_agent,
@@ -48,7 +47,7 @@ async def run_sequential_agents(
 
             results[agent_name] = result
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             results[agent_name] = exc
 
     end_time = perf_counter()

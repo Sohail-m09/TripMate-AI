@@ -7,11 +7,11 @@ from pydantic import (
     Field,
 )
 
-from tripmate.agents.orchestrator_agent import (
-    run_orchestrator,
-)
 from tripmate.agents.itinerary_agent import (
     run_itinerary_agent,
+)
+from tripmate.agents.orchestrator_agent import (
+    run_orchestrator,
 )
 from tripmate.graph.nodes import (
     extract_trip_request,
@@ -19,7 +19,6 @@ from tripmate.graph.nodes import (
 from tripmate.llm.model import (
     get_gemini_model,
 )
-
 
 load_dotenv()
 
@@ -261,13 +260,13 @@ async def tripmate_evaluator(
             else:
 
                 mismatches.append(
-                    (
+                    
                         f"{field}: "
                         f"expected="
                         f"{expected_value}, "
                         f"actual="
                         f"{actual_value}"
-                    )
+                    
                 )
 
         field_accuracy = (

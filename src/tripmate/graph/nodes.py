@@ -1,3 +1,5 @@
+import logging
+
 from tripmate.agents.flight_agent import (
     run_flight_agent,
 )
@@ -19,10 +21,12 @@ from tripmate.agents.trip_request_agent import (
 from tripmate.agents.weather_agent import (
     run_weather_agent,
 )
+from tripmate.database.trip_memory import (
+    build_trip_memory_context,
+)
 from tripmate.database.trip_persistence import (
     save_trip_from_state,
 )
-
 from tripmate.graph.agent_inputs import (
     build_flight_agent_input,
     build_hotel_agent_input,
@@ -32,12 +36,10 @@ from tripmate.graph.agent_inputs import (
 from tripmate.graph.validation import (
     validate_trip_request,
 )
-from tripmate.database.trip_memory import (
-    build_trip_memory_context,
-)
-
 from tripmate.schemas import TravelAgentResponse
 from tripmate.state import TravelState
+
+logger = logging.getLogger(__name__)
 
 
 # -------------------------------------------------
@@ -168,12 +170,14 @@ async def flight_node(
             ],
         }
 
-    except Exception as exc:
+    except Exception:
+
+        logger.exception("Flight Agent failed")
 
         failed_result = TravelAgentResponse(
             answer=(
-                "The Flight Agent failed: "
-                f"{exc}"
+                "The Flight Agent is temporarily unavailable. "
+                "Please try again later."
             ),
             tools_used=[],
             is_complete=False,
@@ -220,12 +224,14 @@ async def hotel_node(
             ],
         }
 
-    except Exception as exc:
+    except Exception:
+
+        logger.exception("Hotel Agent failed")
 
         failed_result = TravelAgentResponse(
             answer=(
-                "The Hotel Agent failed: "
-                f"{exc}"
+                "The Hotel Agent is temporarily unavailable. "
+                "Please try again later."
             ),
             tools_used=[],
             is_complete=False,
@@ -272,12 +278,14 @@ async def weather_node(
             ],
         }
 
-    except Exception as exc:
+    except Exception:
+
+        logger.exception("Weather Agent failed")
 
         failed_result = TravelAgentResponse(
             answer=(
-                "The Weather Agent failed: "
-                f"{exc}"
+                "The Weather Agent is temporarily unavailable. "
+                "Please try again later."
             ),
             tools_used=[],
             is_complete=False,
@@ -324,12 +332,14 @@ async def places_node(
             ],
         }
 
-    except Exception as exc:
+    except Exception:
+
+        logger.exception("Places Agent failed")
 
         failed_result = TravelAgentResponse(
             answer=(
-                "The Places Agent failed: "
-                f"{exc}"
+                "The Places Agent is temporarily unavailable. "
+                "Please try again later."
             ),
             tools_used=[],
             is_complete=False,
@@ -378,11 +388,11 @@ async def aggregate_results_node(
         )
 
         sections.append(
-            (
+            
                 f"FLIGHT INFORMATION "
                 f"({flight_status}):\n"
                 f"{flight_result.answer}"
-            )
+            
         )
 
     if hotel_result:
@@ -394,11 +404,11 @@ async def aggregate_results_node(
         )
 
         sections.append(
-            (
+            
                 f"HOTEL INFORMATION "
                 f"({hotel_status}):\n"
                 f"{hotel_result.answer}"
-            )
+            
         )
 
     if weather_result:
@@ -410,11 +420,11 @@ async def aggregate_results_node(
         )
 
         sections.append(
-            (
+            
                 f"WEATHER INFORMATION "
                 f"({weather_status}):\n"
                 f"{weather_result.answer}"
-            )
+            
         )
 
     if places_result:
@@ -426,11 +436,11 @@ async def aggregate_results_node(
         )
 
         sections.append(
-            (
+            
                 f"PLACES INFORMATION "
                 f"({places_status}):\n"
                 f"{places_result.answer}"
-            )
+            
         )
 
     if sections:
@@ -546,7 +556,7 @@ async def persist_trip_node(
             "persistence_error": None,
         }
 
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
 
         return {
             "trip_saved": False,
@@ -598,7 +608,7 @@ async def memory_node(
             "memory_context": memory_context,
         }
 
-    except Exception:
+    except Exception:  # noqa: BLE001
 
         return {
             "memory_loaded": False,

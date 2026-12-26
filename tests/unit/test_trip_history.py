@@ -1,4 +1,5 @@
 from datetime import (
+    UTC,
     date,
     datetime,
 )
@@ -7,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import tripmate.database.trip_history as trip_history
+from tripmate.database import trip_history
 
 
 class FakeSessionContext:
@@ -67,6 +68,7 @@ async def test_get_trip_history(
             15,
             10,
             30,
+            tzinfo=UTC,
         ),
     )
 
@@ -129,7 +131,7 @@ async def test_get_trip_history(
     assert trip["children"] == 0
 
     assert trip["created_at"] == (
-        "2026-09-15T10:30:00"
+        "2026-09-15T10:30:00+00:00"
     )
 
 
@@ -202,9 +204,13 @@ async def test_get_saved_trip(
     async def fake_get_trip_by_id(
         session,
         trip_id,
+        user_id,
     ):
 
         assert trip_id == 20
+
+        # the owner id must be passed down to the database query
+        assert user_id == 5
 
         return fake_trip
 
@@ -216,12 +222,13 @@ async def test_get_saved_trip(
 
     monkeypatch.setattr(
         trip_history,
-        "get_trip_by_id",
+        "get_user_trip_by_id",
         fake_get_trip_by_id,
     )
 
     result = await trip_history.get_saved_trip(
-        trip_id=20
+        trip_id=20,
+        user_id=5,
     )
 
     assert result is not None
@@ -249,6 +256,7 @@ async def test_get_saved_trip_not_found(
     async def fake_get_trip_by_id(
         session,
         trip_id,
+        user_id,
     ):
         return None
 
@@ -260,12 +268,13 @@ async def test_get_saved_trip_not_found(
 
     monkeypatch.setattr(
         trip_history,
-        "get_trip_by_id",
+        "get_user_trip_by_id",
         fake_get_trip_by_id,
     )
 
     result = await trip_history.get_saved_trip(
-        trip_id=999
+        trip_id=999,
+        user_id=5,
     )
 
     assert result is None

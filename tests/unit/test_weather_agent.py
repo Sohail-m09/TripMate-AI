@@ -1,7 +1,6 @@
 import pytest
 
-import tripmate.agents.weather_agent as weather_agent
-
+from tripmate.agents import weather_agent
 
 # -----------------------------------
 # Fake LLM response
